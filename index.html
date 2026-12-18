@@ -127,6 +127,18 @@
     .result-score { display: inline-flex; align-items: baseline; gap: 5px; margin-bottom: 23px; color: var(--purple); font-size: 38px; font-weight: 850; letter-spacing: -.05em; }
     .result-score span { color: var(--muted); font-size: 15px; font-weight: 650; letter-spacing: 0; }
     .results .next { display: block; margin: 0 auto; padding: 0 22px; }
+    .review { margin: 4px 0 22px; text-align: left; }
+    .review h3 { margin: 0 0 12px; color: var(--text); font-size: 16px; letter-spacing: -.03em; text-align: center; }
+    .review-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .review-item { padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--option); }
+    .review-question { margin: 0 0 9px; font-size: 13px; line-height: 1.4; }
+    .review-answer { display: grid; gap: 4px; margin: 0; font-size: 12px; line-height: 1.45; }
+    .review-answer span { color: var(--muted); }
+    .review-answer strong { color: var(--text); }
+    .review-answer .selected { color: var(--red); }
+    .review-answer .correct-answer { color: var(--green); }
+    .review-fact { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .perfect-review { margin: 0 0 22px; padding: 13px 14px; border-radius: 10px; background: var(--green-bg); color: var(--green); font-size: 13px; line-height: 1.5; }
     [hidden] { display: none !important; }
     @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
     @keyframes celebrate { 50% { transform: scale(1.025); } }
@@ -194,6 +206,7 @@
         <h2 id="result-title" tabindex="-1"></h2>
         <p class="result-copy" id="result-copy"></p>
         <div class="result-score"><strong id="final-score"></strong><span>/ 10 correct</span></div>
+        <div class="review" id="review" aria-labelledby="review-title"></div>
         <button class="next" id="restart" type="button">Explore again &nbsp; ↺</button>
       </div>
     </section>
@@ -225,6 +238,7 @@
     let current = 0;
     let score = 0;
     let answered = false;
+    let missedQuestions = [];
 
     function updateProgress(completed) {
       const percent = Math.round(completed / questions.length * 100);
@@ -267,7 +281,16 @@
       answered = true;
       const item = questions[current];
       const isCorrect = selected === item.correct;
-      if (isCorrect) score++;
+      if (isCorrect) {
+        score++;
+      } else {
+        missedQuestions.push({
+          question: item.question,
+          selected: item.answers[selected],
+          correct: item.answers[item.correct],
+          fact: item.fact
+        });
+      }
       scoreEl.textContent = score;
       [...answersEl.children].forEach((button, index) => {
         button.disabled = true;
@@ -300,7 +323,59 @@
       document.getElementById("result-title").textContent = reaction.title;
       document.getElementById("result-copy").textContent = reaction.copy;
       document.getElementById("final-score").textContent = score;
+      renderReview();
       document.getElementById("result-title").focus();
+    }
+
+    function renderReview() {
+      const reviewEl = document.getElementById("review");
+      reviewEl.replaceChildren();
+
+      if (missedQuestions.length === 0) {
+        const perfectMessage = document.createElement("p");
+        perfectMessage.className = "perfect-review";
+        perfectMessage.textContent = "Perfect score! You answered every question correctly.";
+        reviewEl.append(perfectMessage);
+        return;
+      }
+
+      const title = document.createElement("h3");
+      title.id = "review-title";
+      title.textContent = "Review your missed questions";
+      const list = document.createElement("ol");
+      list.className = "review-list";
+
+      missedQuestions.forEach((missed) => {
+        const item = document.createElement("li");
+        item.className = "review-item";
+
+        const question = document.createElement("p");
+        question.className = "review-question";
+        question.textContent = missed.question;
+
+        const answers = document.createElement("p");
+        answers.className = "review-answer";
+        const selected = document.createElement("span");
+        const selectedText = document.createElement("strong");
+        selectedText.className = "selected";
+        selectedText.textContent = missed.selected;
+        selected.append("Your answer: ", selectedText);
+        const correct = document.createElement("span");
+        const correctText = document.createElement("strong");
+        correctText.className = "correct-answer";
+        correctText.textContent = missed.correct;
+        correct.append("Correct answer: ", correctText);
+        answers.append(selected, correct);
+
+        const fact = document.createElement("p");
+        fact.className = "review-fact";
+        fact.textContent = missed.fact;
+
+        item.append(question, answers, fact);
+        list.append(item);
+      });
+
+      reviewEl.append(title, list);
     }
 
     nextEl.addEventListener("click", () => {
@@ -315,9 +390,11 @@
     document.getElementById("restart").addEventListener("click", () => {
       current = 0;
       score = 0;
+      missedQuestions = [];
       scoreEl.textContent = score;
       results.hidden = true;
       quizCard.hidden = false;
+      document.getElementById("review").replaceChildren();
       showQuestion();
       answersEl.querySelector("button").focus();
     });
